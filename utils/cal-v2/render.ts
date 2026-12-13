@@ -9,6 +9,7 @@ import {
 	loadImage,
 	type SKRSContext2D,
 } from "@napi-rs/canvas";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import type { ProcessedEvent } from "../calendar-processing.types";
 import { CALENDAR_TIMEZONE } from "../calendar-events";
@@ -49,15 +50,25 @@ export interface CalV2Input {
 	dailyForecast: WeatherForecast[];
 	/** Weather screen graph; null leaves the space blank. */
 	graph: ScreenModel["graph"] | null;
-	/** Photo number 1-16; random when left out. */
-	photo?: number;
+	/** File name in public/photos; a random one when left out. */
+	photo?: string;
 }
 
-async function drawPhoto(ctx: SKRSContext2D, photo: number) {
+const PHOTO_DIR = path.join(process.cwd(), "public", "photos");
+
+/** Every photo in public/photos, so adding one needs no code change. */
+function photoFiles(): string[] {
 	try {
-		const img = await loadImage(
-			path.join(process.cwd(), "public", "photos", `${photo}.jpeg`),
-		);
+		return readdirSync(PHOTO_DIR).filter((f) => /\.jpe?g$/i.test(f));
+	} catch {
+		return [];
+	}
+}
+
+async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
+	if (!photo) return;
+	try {
+		const img = await loadImage(path.join(PHOTO_DIR, photo));
 		const w = CAL_V2.width;
 		const h = CAL_V2.photoHeight;
 		// object-fit: cover
@@ -220,7 +231,11 @@ export async function renderCalV2Portrait(input: CalV2Input) {
 	ctx.fillStyle = "#ffffff";
 	ctx.fillRect(0, 0, CAL_V2.width, CAL_V2.height);
 
-	await drawPhoto(ctx, input.photo ?? Math.floor(Math.random() * 16) + 1);
+	const photos = photoFiles();
+	await drawPhoto(
+		ctx,
+		input.photo ?? photos[Math.floor(Math.random() * photos.length)],
+	);
 	if (input.graph && input.graph.points.length > 0) {
 		drawWeatherGraph(ctx, input.graph, CAL_V2.photoHeight);
 	}
