@@ -33,6 +33,9 @@ export const CAL_V2 = {
 	/** The weather graph's slice of the 800×480 weather screen. */
 	graphFrom: GRAPH.topRuleY,
 	graphTo: SCREEN.height,
+	/** Thickness of the black rules between photo, graph, calendar and
+	 * forecast strip, in px. */
+	rule: 3,
 } as const;
 
 const graphHeight = (CAL_V2.graphTo - CAL_V2.graphFrom) * CAL_V2.scale;
@@ -187,10 +190,8 @@ function drawCalendar(
 		ctx.stroke();
 	}
 
-	ctx.beginPath();
-	ctx.moveTo(0, stripRuleY);
-	ctx.lineTo(width, stripRuleY);
-	ctx.stroke();
+	ctx.fillStyle = "#000";
+	ctx.fillRect(0, stripRuleY - CAL_V2.rule / CAL_V2.scale / 2, width, CAL_V2.rule / CAL_V2.scale);
 
 	dailyForecast.forEach((forecast, index) => {
 		const x = index * 160;
@@ -229,6 +230,11 @@ export async function renderCalV2Portrait(input: CalV2Input) {
 	ctx.scale(CAL_V2.scale, CAL_V2.scale);
 	drawCalendar(ctx, input, calendarBaseHeight);
 	ctx.restore();
+
+	// A rule between each section, the same weight as the strip's
+	ctx.fillStyle = "#000";
+	ctx.fillRect(0, CAL_V2.photoHeight, CAL_V2.width, CAL_V2.rule);
+	ctx.fillRect(0, calendarTop - CAL_V2.rule, CAL_V2.width, CAL_V2.rule);
 	return canvas;
 }
 
