@@ -1,8 +1,8 @@
 /**
  * Calendar v2: portrait 1200×1600 (rotated to 1600×1200 for the panel).
- * Top to bottom: photo, the weather screen's temperature graph (day/night
- * shading with the high and low), then four days of calendar events with the
- * daily forecast strip.
+ * Top to bottom: photo, four days of calendar events with the daily
+ * forecast strip, then the weather screen's temperature graph (day/night
+ * shading with the high and low).
  */
 import {
 	createCanvas,
@@ -40,9 +40,11 @@ export const CAL_V2 = {
 } as const;
 
 const graphHeight = (CAL_V2.graphTo - CAL_V2.graphFrom) * CAL_V2.scale;
-const calendarTop = CAL_V2.photoHeight + graphHeight;
+/** Calendar sits under the photo, the weather graph at the bottom. */
+const calendarTop = CAL_V2.photoHeight;
+const graphTop = CAL_V2.height - graphHeight;
 /** Calendar section height in 800-wide units. */
-const calendarBaseHeight = (CAL_V2.height - calendarTop) / CAL_V2.scale;
+const calendarBaseHeight = (graphTop - calendarTop) / CAL_V2.scale;
 
 export interface CalV2Input {
 	now: Date;
@@ -237,7 +239,7 @@ export async function renderCalV2Portrait(input: CalV2Input) {
 		input.photo ?? photos[Math.floor(Math.random() * photos.length)],
 	);
 	if (input.graph && input.graph.points.length > 0) {
-		drawWeatherGraph(ctx, input.graph, CAL_V2.photoHeight);
+		drawWeatherGraph(ctx, input.graph, graphTop);
 	}
 
 	ctx.save();
@@ -248,8 +250,8 @@ export async function renderCalV2Portrait(input: CalV2Input) {
 
 	// A rule between each section, the same weight as the strip's
 	ctx.fillStyle = "#000";
-	ctx.fillRect(0, CAL_V2.photoHeight, CAL_V2.width, CAL_V2.rule);
 	ctx.fillRect(0, calendarTop - CAL_V2.rule, CAL_V2.width, CAL_V2.rule);
+	ctx.fillRect(0, graphTop, CAL_V2.width, CAL_V2.rule);
 	return canvas;
 }
 
