@@ -42,7 +42,19 @@ export const CAL_V2 = {
 const graphHeight = (CAL_V2.graphTo - CAL_V2.graphFrom) * CAL_V2.scale;
 /** Calendar sits under the photo, the weather graph at the bottom. */
 const calendarTop = CAL_V2.photoHeight;
-const graphTop = CAL_V2.height - graphHeight;
+/** Even white gap (px) above and below the daily strip's ink and under the
+ * graph's rain % row, per Chris. */
+const EDGE_PAD = 24;
+/** The weather screen leaves 11px under its rain % row (×1.5 when scaled,
+ * 16px of clear rows as drawn); the rest of EDGE_PAD is blank space below the graph. */
+const graphBottomGap = 16;
+const graphTop =
+	CAL_V2.height - graphHeight - Math.max(0, EDGE_PAD - graphBottomGap);
+/** Daily strip ink (icons and labels) is 62px tall and starts 6.5px above
+ * the strip's text origin. */
+const STRIP_INK = { height: 62, above: 6.5 } as const;
+/** Centre of the rule above the daily strip, in px. */
+const stripRulePx = graphTop - 2 * EDGE_PAD - STRIP_INK.height - CAL_V2.rule / 2;
 /** Calendar section height in 800-wide units. */
 const calendarBaseHeight = (graphTop - calendarTop) / CAL_V2.scale;
 
@@ -147,8 +159,11 @@ function drawCalendar(
 	const columnWidth =
 		(width - horizontalPadding * 2 - columnGutter * (totalColumns - 1)) /
 		totalColumns;
-	const stripRuleY = height - 70;
-	const weatherStripY = stripRuleY + 15;
+	const toBase = (px: number) => (px - calendarTop) / CAL_V2.scale;
+	const stripRuleY = toBase(stripRulePx);
+	const weatherStripY = toBase(
+		stripRulePx + CAL_V2.rule / 2 + EDGE_PAD + STRIP_INK.above,
+	);
 	const lineHeight = 25;
 	const maxContentY = weatherStripY - lineHeight;
 
