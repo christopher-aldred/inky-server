@@ -103,7 +103,7 @@ async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
 	}
 }
 
-/** Day and time in the photo's top-left corner, on a soft white fade so it
+/** Day and time in the photo's top-left corner, in white on a soft black fade so it
  * reads over any picture. Times are London's, not the server's. */
 function drawDayTime(ctx: SKRSContext2D, now: Date) {
 	const text = new Intl.DateTimeFormat("en-GB", {
@@ -123,17 +123,17 @@ function drawDayTime(ctx: SKRSContext2D, now: Date) {
 	const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
 	const w = (m.width + pad) * 1.6;
 	const h = (inkH + pad) * 2.4;
-	// Soft oval of white from the corner, so there's no hard edge
+	// Soft oval of black from the corner, so there's no hard edge
 	ctx.save();
 	ctx.scale(1, h / w);
 	const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, w);
-	fade.addColorStop(0, "rgba(255,255,255,0.9)");
-	fade.addColorStop(0.6, "rgba(255,255,255,0.75)");
-	fade.addColorStop(1, "rgba(255,255,255,0)");
+	fade.addColorStop(0, "rgba(0,0,0,0.9)");
+	fade.addColorStop(0.6, "rgba(0,0,0,0.75)");
+	fade.addColorStop(1, "rgba(0,0,0,0)");
 	ctx.fillStyle = fade;
 	ctx.fillRect(0, 0, w, w);
 	ctx.restore();
-	ctx.fillStyle = "#000";
+	ctx.fillStyle = "#FFF";
 	ctx.fillText(text, pad, pad + m.actualBoundingBoxAscent);
 	ctx.restore();
 }
