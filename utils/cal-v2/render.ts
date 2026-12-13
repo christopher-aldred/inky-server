@@ -42,8 +42,8 @@ export const CAL_V2 = {
 const graphHeight = (CAL_V2.graphTo - CAL_V2.graphFrom) * CAL_V2.scale;
 /** Calendar sits under the photo, the weather graph at the bottom. */
 const calendarTop = CAL_V2.photoHeight;
-/** White gap (px) above and below the daily strip's ink. */
-const EDGE_PAD = 12;
+/** One gap (px) used between sections: under the photo rule, round the daily strip, and matching the graph's own 16px row gaps. */
+const EDGE_PAD = 16;
 /** The picture frame hides about the bottom 80px of the panel, so the
  * graph's rain % row ends this far above the bottom edge (per Chris's photo
  * of the frame, which cut off the hours and percentages). */
@@ -103,7 +103,7 @@ async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
 	}
 }
 
-/** Day and time in the photo's top-left corner, on a soft white fade so it
+/** Day and time in the photo's top-left corner, in white on a soft black fade so it
  * reads over any picture. Times are London's, not the server's. */
 function drawDayTime(ctx: SKRSContext2D, now: Date) {
 	const text = new Intl.DateTimeFormat("en-GB", {
@@ -119,22 +119,24 @@ function drawDayTime(ctx: SKRSContext2D, now: Date) {
 	ctx.font = "48px Mania";
 	ctx.textBaseline = "alphabetic";
 	const m = ctx.measureText(text);
-	const pad = 24;
+	// Same 30px left margin as the calendar; extra at the top as the frame overlaps it
+	const pad = 30;
+	const top = 44;
 	const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
 	const w = (m.width + pad) * 1.6;
-	const h = (inkH + pad) * 2.4;
-	// Soft oval of white from the corner, so there's no hard edge
+	const h = (inkH + top) * 2.4;
+	// Soft oval of black from the corner, so there's no hard edge
 	ctx.save();
 	ctx.scale(1, h / w);
 	const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, w);
-	fade.addColorStop(0, "rgba(255,255,255,0.9)");
-	fade.addColorStop(0.6, "rgba(255,255,255,0.75)");
-	fade.addColorStop(1, "rgba(255,255,255,0)");
+	fade.addColorStop(0, "rgba(0,0,0,0.9)");
+	fade.addColorStop(0.6, "rgba(0,0,0,0.75)");
+	fade.addColorStop(1, "rgba(0,0,0,0)");
 	ctx.fillStyle = fade;
 	ctx.fillRect(0, 0, w, w);
 	ctx.restore();
-	ctx.fillStyle = "#000";
-	ctx.fillText(text, pad, pad + m.actualBoundingBoxAscent);
+	ctx.fillStyle = "#FFF";
+	ctx.fillText(text, pad, top + m.actualBoundingBoxAscent);
 	ctx.restore();
 }
 
@@ -195,7 +197,7 @@ function drawCalendar(
 	for (const [date, events] of groupedEvents) {
 		if (dayIndex >= totalColumns) break;
 		const x = horizontalPadding + dayIndex * (columnWidth + columnGutter);
-		let y = 40;
+		let y = 31;
 
 		ctx.fillStyle = "#000";
 		ctx.font = "26px Mania";
@@ -237,7 +239,7 @@ function drawCalendar(
 	for (let i = 1; i < totalColumns; i++) {
 		const dx = horizontalPadding + i * (columnWidth + columnGutter) - 12;
 		ctx.beginPath();
-		ctx.moveTo(dx, 20);
+		ctx.moveTo(dx, 12);
 		// Stop at the strip's rule, not past it
 		ctx.lineTo(dx, stripRuleY);
 		ctx.stroke();
