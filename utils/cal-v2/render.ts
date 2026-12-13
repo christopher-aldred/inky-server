@@ -30,7 +30,7 @@ export const CAL_V2 = {
 	height: 1600,
 	/** Everything below the photo is drawn at 800px wide and scaled up. */
 	scale: 1200 / 800,
-	photoHeight: 630,
+	photoHeight: 655,
 	/** The weather graph's slice of the 800×480 weather screen. */
 	graphFrom: GRAPH.topRuleY,
 	graphTo: SCREEN.height,
@@ -42,14 +42,17 @@ export const CAL_V2 = {
 const graphHeight = (CAL_V2.graphTo - CAL_V2.graphFrom) * CAL_V2.scale;
 /** Calendar sits under the photo, the weather graph at the bottom. */
 const calendarTop = CAL_V2.photoHeight;
-/** Even white gap (px) above and below the daily strip's ink and under the
- * graph's rain % row, per Chris. */
-const EDGE_PAD = 24;
+/** White gap (px) above and below the daily strip's ink. */
+const EDGE_PAD = 12;
+/** The picture frame hides about the bottom 80px of the panel, so the
+ * graph's rain % row ends this far above the bottom edge (per Chris's photo
+ * of the frame, which cut off the hours and percentages). */
+const FRAME_SAFE_BOTTOM = 100;
 /** The weather screen leaves 11px under its rain % row (×1.5 when scaled,
- * 16px of clear rows as drawn); the rest of EDGE_PAD is blank space below the graph. */
+ * 16px of clear rows as drawn); the rest of FRAME_SAFE_BOTTOM is blank. */
 const graphBottomGap = 16;
 const graphTop =
-	CAL_V2.height - graphHeight - Math.max(0, EDGE_PAD - graphBottomGap);
+	CAL_V2.height - graphHeight - Math.max(0, FRAME_SAFE_BOTTOM - graphBottomGap);
 /** Daily strip ink (icons and labels) is 62px tall and starts 6.5px above
  * the strip's text origin. */
 const STRIP_INK = { height: 62, above: 6.5 } as const;
@@ -100,6 +103,41 @@ async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
 	}
 }
 
+/** Day and time in the photo's top-left corner, on a soft white fade so it
+ * reads over any picture. Times are London's, not the server's. */
+function drawDayTime(ctx: SKRSContext2D, now: Date) {
+	const text = new Intl.DateTimeFormat("en-GB", {
+		timeZone: CALENDAR_TIMEZONE,
+		weekday: "short",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	})
+		.format(now)
+		.replace(",", "");
+	ctx.save();
+	ctx.font = "48px Mania";
+	ctx.textBaseline = "alphabetic";
+	const m = ctx.measureText(text);
+	const pad = 24;
+	const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+	const w = (m.width + pad) * 1.6;
+	const h = (inkH + pad) * 2.4;
+	// Soft oval of white from the corner, so there's no hard edge
+	ctx.save();
+	ctx.scale(1, h / w);
+	const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, w);
+	fade.addColorStop(0, "rgba(255,255,255,0.9)");
+	fade.addColorStop(0.6, "rgba(255,255,255,0.75)");
+	fade.addColorStop(1, "rgba(255,255,255,0)");
+	ctx.fillStyle = fade;
+	ctx.fillRect(0, 0, w, w);
+	ctx.restore();
+	ctx.fillStyle = "#000";
+	ctx.fillText(text, pad, pad + m.actualBoundingBoxAscent);
+	ctx.restore();
+}
+
 /** The weather screen's graph, rendered at its own size and scaled up with
  * hard pixel edges so the 1px night dither stays crisp. */
 function drawWeatherGraph(
@@ -139,20 +177,6 @@ function drawCalendar(
 	const width = 800;
 	const { groupedEvents, dailyForecast, now } = input;
 
-	ctx.fillStyle = "#FF0000";
-	ctx.font = "42px Mania";
-	ctx.fillText("Calendar events", 20, 50);
-
-	const dateStr = now.toLocaleDateString("en-GB", {
-		day: "numeric",
-		month: "short",
-		year: "numeric",
-		timeZone: CALENDAR_TIMEZONE,
-	});
-	ctx.font = "32px Mania";
-	ctx.fillStyle = "#666";
-	ctx.fillText(dateStr, width - ctx.measureText(dateStr).width - 20, 50);
-
 	const totalColumns = 4;
 	const horizontalPadding = 20;
 	const columnGutter = 10;
@@ -171,7 +195,7 @@ function drawCalendar(
 	for (const [date, events] of groupedEvents) {
 		if (dayIndex >= totalColumns) break;
 		const x = horizontalPadding + dayIndex * (columnWidth + columnGutter);
-		let y = 90;
+		let y = 40;
 
 		ctx.fillStyle = "#000";
 		ctx.font = "26px Mania";
@@ -206,15 +230,16 @@ function drawCalendar(
 	if (groupedEvents.size === 0) {
 		ctx.font = "26px Mania";
 		ctx.fillStyle = "#666";
-		ctx.fillText("No upcoming events", 20, 130);
+		ctx.fillText("No upcoming events", 20, 80);
 	}
 
 	ctx.strokeStyle = "#000";
 	for (let i = 1; i < totalColumns; i++) {
 		const dx = horizontalPadding + i * (columnWidth + columnGutter) - 12;
 		ctx.beginPath();
-		ctx.moveTo(dx, 70);
-		ctx.lineTo(dx, maxContentY + 10);
+		ctx.moveTo(dx, 20);
+		// Stop at the strip's rule, not past it
+		ctx.lineTo(dx, stripRuleY);
 		ctx.stroke();
 	}
 
@@ -253,6 +278,7 @@ export async function renderCalV2Portrait(input: CalV2Input) {
 		ctx,
 		input.photo ?? photos[Math.floor(Math.random() * photos.length)],
 	);
+	drawDayTime(ctx, input.now);
 	if (input.graph && input.graph.points.length > 0) {
 		drawWeatherGraph(ctx, input.graph, graphTop);
 	}
