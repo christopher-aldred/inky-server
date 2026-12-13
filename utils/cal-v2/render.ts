@@ -29,7 +29,7 @@ export const CAL_V2 = {
 	height: 1600,
 	/** Everything below the photo is drawn at 800px wide and scaled up. */
 	scale: 1200 / 800,
-	photoHeight: 480,
+	photoHeight: 630,
 	/** The weather graph's slice of the 800×480 weather screen. */
 	graphFrom: GRAPH.topRuleY,
 	graphTo: SCREEN.height,
