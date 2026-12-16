@@ -47,15 +47,14 @@ const EDGE_PAD = 16;
 /** The picture frame hides about the bottom 80px of the panel, so the
  * graph's rain % row ends this far above the bottom edge (per Chris's photo
  * of the frame, which cut off the hours and percentages). */
-const FRAME_SAFE_BOTTOM = 100;
+const FRAME_SAFE_BOTTOM = 88;
 /** The weather screen leaves 11px under its rain % row (×1.5 when scaled,
  * 16px of clear rows as drawn); the rest of FRAME_SAFE_BOTTOM is blank. */
 const graphBottomGap = 16;
 const graphTop =
 	CAL_V2.height - graphHeight - Math.max(0, FRAME_SAFE_BOTTOM - graphBottomGap);
-/** Daily strip ink (icons and labels) is 62px tall and starts 6.5px above
- * the strip's text origin. */
-const STRIP_INK = { height: 62, above: 6.5 } as const;
+/** Daily strip ink: the 40px icons (60px on the panel) set its height. */
+const STRIP_INK = { height: 60 } as const;
 /** Centre of the rule above the daily strip, in px. */
 const stripRulePx = graphTop - 2 * EDGE_PAD - STRIP_INK.height - CAL_V2.rule / 2;
 /** Calendar section height in 800-wide units. */
@@ -170,6 +169,73 @@ function drawWeatherGraph(
 	ctx.restore();
 }
 
+/** Type and spacing for the calendar, in 800-wide units (×1.5 on the
+ * panel). Sizes step down evenly and match the weather graph: day headers
+ * share the graph's high/low size (28), the strip shares its labels (24). */
+const CAL = {
+	headerFont: "28px Mania",
+	eventFont: "20px Mania",
+	stripFont: "24px Mania",
+	/** Same margin on both sides, so columns and strip sit centred. */
+	margin: 24,
+	/** Space between columns; the divider sits in the middle of it. */
+	gutter: 24,
+	/** Between lines of one wrapped title. */
+	lineHeight: 24,
+	/** Extra space between one event and the next. */
+	eventGap: 9,
+	/** A long title wraps onto at most this many lines. */
+	maxTitleLines: 2,
+	/** Gap between an event's time and its title. */
+	timeGap: 8,
+	/** Strip: icon size and the gaps either side of it. */
+	stripIcon: 40,
+	stripGap: 6,
+} as const;
+
+/** Split a title into lines that fit maxWidth, ending the last with "..."
+ * when the title doesn't all fit. */
+export function wrapTitle(
+	measure: (s: string) => number,
+	title: string,
+	maxWidth: number,
+	maxLines: number,
+): string[] {
+	const words = title.trim().split(/\s+/).filter(Boolean);
+	const lines: string[] = [];
+	let line = "";
+	while (words.length > 0) {
+		const next = line ? `${line} ${words[0]}` : words[0];
+		if (measure(next) <= maxWidth) {
+			line = next;
+			words.shift();
+			continue;
+		}
+		if (!line) {
+			// One word wider than the line: break it by characters
+			let cut = words[0].length;
+			while (cut > 1 && measure(words[0].slice(0, cut)) > maxWidth) cut--;
+			line = words[0].slice(0, cut);
+			if (cut === words[0].length) words.shift();
+			else words[0] = words[0].slice(cut);
+		}
+		if (lines.length + 1 >= maxLines) break;
+		lines.push(line);
+		line = "";
+	}
+	if (words.length === 0) {
+		if (line) lines.push(line);
+		return lines;
+	}
+	// Out of lines: cut the last one and mark it
+	let last = line;
+	while (last.length > 0 && measure(`${last}...`) > maxWidth) {
+		last = last.slice(0, -1).trimEnd();
+	}
+	lines.push(`${last}...`);
+	return lines;
+}
+
 /** Four day columns plus the daily forecast strip, in 800-wide units. */
 function drawCalendar(
 	ctx: SKRSContext2D,
@@ -177,91 +243,121 @@ function drawCalendar(
 	height: number,
 ) {
 	const width = 800;
-	const { groupedEvents, dailyForecast, now } = input;
+	const { groupedEvents, dailyForecast } = input;
 
 	const totalColumns = 4;
-	const horizontalPadding = 20;
-	const columnGutter = 10;
 	const columnWidth =
-		(width - horizontalPadding * 2 - columnGutter * (totalColumns - 1)) /
-		totalColumns;
+		(width - CAL.margin * 2 - CAL.gutter * (totalColumns - 1)) / totalColumns;
 	const toBase = (px: number) => (px - calendarTop) / CAL_V2.scale;
 	const stripRuleY = toBase(stripRulePx);
-	const weatherStripY = toBase(
-		stripRulePx + CAL_V2.rule / 2 + EDGE_PAD + STRIP_INK.above,
-	);
-	const lineHeight = 25;
-	const maxContentY = weatherStripY - lineHeight;
+	const stripTop = toBase(stripRulePx + CAL_V2.rule / 2 + EDGE_PAD);
+	/** Headers start the same gap below the photo's rule as the strip sits
+	 * below its own. */
+	const contentTop = EDGE_PAD / CAL_V2.scale;
+	const contentBottom = stripRuleY - CAL_V2.rule / CAL_V2.scale / 2 - contentTop;
+
+	ctx.textBaseline = "alphabetic";
+	ctx.font = CAL.headerFont;
+	const headerAscent = ctx.measureText("H").actualBoundingBoxAscent;
+	ctx.font = CAL.eventFont;
+	const eventAscent = ctx.measureText("H").actualBoundingBoxAscent;
+	const timeWidth = ctx.measureText("00:00").width;
 
 	let dayIndex = 0;
 	for (const [date, events] of groupedEvents) {
 		if (dayIndex >= totalColumns) break;
-		const x = horizontalPadding + dayIndex * (columnWidth + columnGutter);
-		let y = 31;
+		const x = CAL.margin + dayIndex * (columnWidth + CAL.gutter);
+		const headerBase = contentTop + headerAscent;
 
 		ctx.fillStyle = "#000";
-		ctx.font = "26px Mania";
-		ctx.fillText(date, x, y);
-		ctx.strokeStyle = "#000";
-		ctx.beginPath();
-		ctx.moveTo(x, y + 10);
-		ctx.lineTo(x + columnWidth - 14, y + 10);
-		ctx.stroke();
-		y += 40;
+		ctx.font = CAL.headerFont;
+		ctx.fillText(date, x, headerBase);
+		const ruleY = headerBase + 10;
+		ctx.fillRect(x, ruleY, columnWidth, 1);
 
-		for (const event of events) {
-			if (y + lineHeight > maxContentY) break;
-			ctx.font = "18px Mania";
+		// First event's ink starts the same gap under the header rule
+		let y = ruleY + 12 + eventAscent;
+		ctx.font = CAL.eventFont;
+		for (const [n, event] of events.entries()) {
+			const hidden = events.length - n;
+			// Keep the last row for "+N more" when the rest won't fit
+			const lastRow = y + CAL.lineHeight + CAL.eventGap > contentBottom;
+			if (y > contentBottom || (lastRow && hidden > 1)) {
+				if (y <= contentBottom) {
+					ctx.fillStyle = "#666";
+					ctx.fillText(`+${hidden} more`, x, y);
+				}
+				break;
+			}
+			const titleX = event.isAllDay ? x : x + timeWidth + CAL.timeGap;
+			const maxWidth = x + columnWidth - titleX;
+			const linesLeft = Math.floor((contentBottom - y) / CAL.lineHeight) + 1;
+			const lines = wrapTitle(
+				(s) => ctx.measureText(s).width,
+				event.title,
+				maxWidth,
+				Math.min(CAL.maxTitleLines, linesLeft),
+			);
 			if (!event.isAllDay) {
 				ctx.fillStyle = "#666";
 				ctx.fillText(event.time, x, y);
 			}
 			ctx.fillStyle = "#000";
-			let title = event.title;
-			const maxWidth = event.isAllDay ? columnWidth - 10 : columnWidth - 55;
-			while (title.length > 0 && ctx.measureText(`${title}...`).width > maxWidth) {
-				title = title.slice(0, -1);
+			for (const line of lines) {
+				ctx.fillText(line, titleX, y);
+				y += CAL.lineHeight;
 			}
-			if (title !== event.title) title += "...";
-			ctx.fillText(title, event.isAllDay ? x : x + 50, y);
-			y += lineHeight;
+			y += CAL.eventGap;
 		}
 		dayIndex++;
 	}
 
 	if (groupedEvents.size === 0) {
-		ctx.font = "26px Mania";
+		ctx.font = CAL.headerFont;
 		ctx.fillStyle = "#666";
-		ctx.fillText("No upcoming events", 20, 80);
-	}
-
-	ctx.strokeStyle = "#000";
-	for (let i = 1; i < totalColumns; i++) {
-		const dx = horizontalPadding + i * (columnWidth + columnGutter) - 12;
-		ctx.beginPath();
-		ctx.moveTo(dx, 12);
-		// Stop at the strip's rule, not past it
-		ctx.lineTo(dx, stripRuleY);
-		ctx.stroke();
+		ctx.fillText("No upcoming events", CAL.margin, contentTop + headerAscent);
 	}
 
 	ctx.fillStyle = "#000";
+	for (let i = 1; i < totalColumns; i++) {
+		const dx = Math.round(
+			CAL.margin + i * (columnWidth + CAL.gutter) - CAL.gutter / 2,
+		);
+		// From the header's top to the strip's rule, not past it
+		ctx.fillRect(dx, contentTop, 1, stripRuleY - contentTop);
+	}
+
 	ctx.fillRect(0, stripRuleY - CAL_V2.rule / CAL_V2.scale / 2, width, CAL_V2.rule / CAL_V2.scale);
 
+	// Daily strip: each day's name, icon and temperature centred in its
+	// fifth of the width, icon top on the strip's padding line.
+	ctx.font = CAL.stripFont;
+	const stripAscent = ctx.measureText("H").actualBoundingBoxAscent;
+	const cell = width / Math.max(1, dailyForecast.length);
 	dailyForecast.forEach((forecast, index) => {
-		const x = index * 160;
-		ctx.font = "24px Mania";
-		ctx.fillStyle = "#666666";
 		// forecast.date is shifted so its UTC date is the local date
 		const day = forecast.date.toLocaleDateString("en-GB", {
 			weekday: "short",
 			timeZone: "UTC",
 		});
-		ctx.fillText(day, x + 30, weatherStripY + 25);
+		const temp = `${forecast.temp}°`;
+		const dayW = ctx.measureText(day).width;
+		const tempW = ctx.measureText(temp).width;
+		const groupW = dayW + CAL.stripGap + CAL.stripIcon + CAL.stripGap + tempW;
+		const x = index * cell + (cell - groupW) / 2;
+		const iconTop = stripTop;
+		// Day name centred on the icon; temperature level with the icon's top
+		ctx.fillStyle = "#666666";
+		ctx.fillText(day, x, iconTop + CAL.stripIcon / 2 + stripAscent / 2 + 4);
 		const icon = weatherIcons[getWeatherIcon(forecast.weather)];
-		if (icon) ctx.drawImage(icon, x + 75, weatherStripY - 3, 40, 40);
+		if (icon)
+			ctx.drawImage(icon, x + dayW + CAL.stripGap, iconTop, CAL.stripIcon, CAL.stripIcon);
 		ctx.fillStyle = "#000000";
-		ctx.fillText(`${forecast.temp}°`, x + 120, weatherStripY + 15);
+		ctx.fillText(
+			temp,
+			x + dayW + CAL.stripGap * 2 + CAL.stripIcon,
+			iconTop + stripAscent + 2,
+		);
 	});
 }
 
