@@ -341,6 +341,15 @@ test("each graph column sums up the hour before to the hour after", () => {
 		).weatherMain,
 		"thunderstorm",
 	);
+	// Likely rain (red %) shows rain even when every code is just cloud
+	assert.deepEqual(
+		summariseBlock([hour("clouds", 20), hour("clouds", 69), hour("clouds", 30)], 1),
+		{ weatherMain: "rain", rainChance: 69 },
+	);
+	assert.equal(
+		summariseBlock([hour("clouds", 49), hour("clouds", 20)], 0).weatherMain,
+		"clouds",
+	);
 });
 
 test("graph points carry the hour's humidity for the humidity line", () => {

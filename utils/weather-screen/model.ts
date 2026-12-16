@@ -218,7 +218,9 @@ const WET_WEATHER = ["thunderstorm", "snow", "rain"];
  * Sums up the hours a graph column stands for (the hour before to the hour
  * after its label), so weather between columns isn't missed: the highest
  * rain chance, and the worst wet weather if any hour has it, otherwise the
- * labelled hour's own weather.
+ * labelled hour's own weather. Open-Meteo's weather code is the single most
+ * likely sky (often just "overcast") even when rain is likely, so a red
+ * (likely) rain chance always shows the rain icon.
  */
 export function summariseBlock(
 	hourly: ReadonlyArray<HourlyEntry>,
@@ -230,7 +232,9 @@ export function summariseBlock(
 		0,
 		...block.map((e) => e.precipitationProbability),
 	);
-	const wet = WET_WEATHER.find((w) => block.some((e) => e.weatherMain === w));
+	const wet =
+		WET_WEATHER.find((w) => block.some((e) => e.weatherMain === w)) ??
+		(rainChance >= RAIN_CHANCE_WARNING ? "rain" : undefined);
 	return {
 		weatherMain: wet ?? own?.weatherMain ?? "clear",
 		rainChance: Math.round(rainChance),
