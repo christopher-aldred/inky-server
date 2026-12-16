@@ -1,6 +1,6 @@
 /**
  * Calendar v2: portrait 1200×1600 (rotated to 1600×1200 for the panel).
- * Top to bottom: photo, four days of calendar events with the daily
+ * Top to bottom: photo, three days of calendar events with the daily
  * forecast strip, then the weather screen's temperature graph (day/night
  * shading with the high and low).
  */
@@ -180,12 +180,12 @@ const CAL = {
 	margin: 24,
 	/** Space between columns; the divider sits in the middle of it. */
 	gutter: 24,
-	/** Between lines of one wrapped title. */
+	/** One event per line; titles too long for the column end in "...". */
 	lineHeight: 24,
 	/** Extra space between one event and the next. */
-	eventGap: 9,
-	/** A long title wraps onto at most this many lines. */
-	maxTitleLines: 2,
+	eventGap: 6,
+	/** Titles stay on one line (Chris disliked wrapping). */
+	maxTitleLines: 1,
 	/** Gap between an event's time and its title. */
 	timeGap: 8,
 	/** Strip: icon size and the gaps either side of it. */
@@ -236,7 +236,7 @@ export function wrapTitle(
 	return lines;
 }
 
-/** Four day columns plus the daily forecast strip, in 800-wide units. */
+/** Three day columns plus the daily forecast strip, in 800-wide units. */
 function drawCalendar(
 	ctx: SKRSContext2D,
 	input: CalV2Input,
@@ -245,7 +245,7 @@ function drawCalendar(
 	const width = 800;
 	const { groupedEvents, dailyForecast } = input;
 
-	const totalColumns = 4;
+	const totalColumns = 3;
 	const columnWidth =
 		(width - CAL.margin * 2 - CAL.gutter * (totalColumns - 1)) / totalColumns;
 	const toBase = (px: number) => (px - calendarTop) / CAL_V2.scale;
