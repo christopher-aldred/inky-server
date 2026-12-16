@@ -81,6 +81,31 @@ function photoFiles(): string[] {
 	}
 }
 
+/**
+ * Where each photo sits in its crop, top to bottom: 0 keeps the top edge, 1
+ * keeps the bottom, 0.5 (any photo not listed) keeps the middle. Chosen by eye
+ * so faces clear the frame's top lip and the day/time corner, and nobody's head
+ * or chin is cut off. Only the 4:3 and square photos have height to spare; the
+ * ~1200x630 ones were cropped by hand already.
+ */
+export const PHOTO_FOCUS_Y: Record<string, number> = {
+	"1.jpeg": 0.25,
+	"2.jpeg": 0.75,
+	"3.jpeg": 0.35,
+	"4.jpeg": 0.1,
+	"5.jpeg": 0.3,
+	"6.jpeg": 0,
+	"7.jpeg": 0.3,
+	"8.jpeg": 0.15,
+	"9.jpeg": 0.35,
+	"10.jpeg": 0.35,
+	"11.jpeg": 0.4,
+	"12.jpeg": 0.1,
+	"13.jpeg": 0.3,
+	"15.jpeg": 0.35,
+	"16.jpeg": 0.45,
+};
+
 async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
 	if (!photo) return;
 	try {
@@ -95,7 +120,8 @@ async function drawPhoto(ctx: SKRSContext2D, photo: string | undefined) {
 		ctx.beginPath();
 		ctx.rect(0, 0, w, h);
 		ctx.clip();
-		ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+		const fy = PHOTO_FOCUS_Y[photo] ?? 0.5;
+		ctx.drawImage(img, (w - dw) / 2, (h - dh) * fy, dw, dh);
 		ctx.restore();
 	} catch (e) {
 		console.warn("photo background not found or failed to load", e);
